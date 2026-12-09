@@ -1,0 +1,579 @@
+openapi: 3.0.3
+info:
+  title: Metabolomics Workbench REST API
+  version: 1.2.0
+  description: |
+    OpenAPI description of the Metabolomics Workbench URL-based REST service.
+
+    The API uses context-specific path segments rather than query parameters:
+    `/rest/{context}/{input specification}/{output specification}`. Most
+    contexts return JSON by default and support `txt`; some study and compound
+    operations return files or images. The `metstat` context uses eight
+    semicolon-delimited filter slots. Mass-spectrometry searches use a separate
+    multi-segment path.
+
+    This specification follows the published MW REST API v1.2 documentation
+    (07/22/2025). Response schemas are intentionally permissive because the
+    service returns context- and query-dependent records and tabular results.
+  contact:
+    name: Metabolomics Workbench
+    url: https://www.metabolomicsworkbench.org/
+servers:
+  - url: https://www.metabolomicsworkbench.org/rest
+    description: Metabolomics Workbench production REST service
+externalDocs:
+  description: Metabolomics Workbench REST API v1.2 documentation (PDF)
+  url: https://www.metabolomicsworkbench.org/tools/MWRestAPIv1.2.pdf
+
+tags:
+  - name: Study
+    description: Study metadata, experimental factors, metabolite annotations and measurements.
+  - name: Compound
+    description: Metabolite structure and annotation database.
+  - name: RefMet
+    description: RefMet standardized metabolite nomenclature and classification.
+  - name: MetStat
+    description: Study discovery using analytical, biological and metabolite filters.
+  - name: Gene
+    description: Human Metabolome Gene/Protein Database gene records.
+  - name: Protein
+    description: Human Metabolome Gene/Protein Database protein records.
+  - name: Mass spectrometry
+    description: Precursor-ion searches and lipid exact-mass calculations.
+
+paths:
+  /study/{inputItem}/{inputValue}/{outputItem}:
+    get:
+      tags: [Study]
+      operationId: getStudyData
+      summary: Retrieve study-related information
+      description: |
+        Retrieves study information using a study, analysis, investigator,
+        institution, metabolite or KEGG identifier. `inputItem` and
+        `outputItem` are context-sensitive. The output format defaults to JSON.
+        Some output items require a particular input item: `mwtab` accepts
+        `study_id` or `analysis_id`; `datatable` and untargeted outputs require
+        `analysis_id`; `metabolites` accepts `study_id` or `analysis_id`.
+      parameters:
+        - $ref: '#/components/parameters/StudyInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/StudyOutputItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/StudyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /study/{inputItem}/{inputValue}/{outputItem}/{outputFormat}:
+    get:
+      tags: [Study]
+      operationId: getStudyDataWithFormat
+      summary: Retrieve study-related information in a specified format
+      description: Same operation as `getStudyData`, with an explicit output format.
+      parameters:
+        - $ref: '#/components/parameters/StudyInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/StudyOutputItem'
+        - $ref: '#/components/parameters/StudyOutputFormat'
+      responses:
+        '200':
+          $ref: '#/components/responses/StudyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /compound/{inputItem}/{inputValue}/{outputItem}:
+    get:
+      tags: [Compound]
+      operationId: getCompoundData
+      summary: Retrieve compound fields or structure data
+      description: |
+        Looks up a compound by one identifier. `outputItem` may be `all`,
+        `classification`, one field, or a comma-separated list of fields.
+        Structure outputs `molfile`, `sdf` and `png` have specialized media
+        types. Formula searches may return multiple compound records.
+      parameters:
+        - $ref: '#/components/parameters/CompoundInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/CompoundOutputItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/CompoundResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /compound/{inputItem}/{inputValue}/{outputItem}/{outputFormat}:
+    get:
+      tags: [Compound]
+      operationId: getCompoundDataWithFormat
+      summary: Retrieve compound data in a specified text or JSON format
+      parameters:
+        - $ref: '#/components/parameters/CompoundInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/CompoundOutputItem'
+        - $ref: '#/components/parameters/TextOrJsonFormat'
+      responses:
+        '200':
+          $ref: '#/components/responses/CompoundResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /refmet/all:
+    get:
+      tags: [RefMet]
+      operationId: getAllRefMet
+      summary: Retrieve the complete RefMet database
+      description: Returns all RefMet records. The documented response is JSON.
+      responses:
+        '200':
+          description: RefMet records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericJson'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /refmet/{inputItem}/{inputValue}/{outputItem}:
+    get:
+      tags: [RefMet]
+      operationId: getRefMetData
+      summary: Retrieve RefMet records or standardize a metabolite name
+      description: |
+        `inputItem` may identify a RefMet record (`name`, `inchi_key`, `regno`,
+        `pubchem_cid`, `formula`, `main_class`, `sub_class`) or be `match` to
+        standardize a submitted name. `outputItem` may be `all`, an individual
+        field, or a comma-separated field list. For `match`, the output item is
+        ignored and the service returns the standardized RefMet match fields.
+      parameters:
+        - $ref: '#/components/parameters/RefMetInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/RefMetOutputItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /refmet/{inputItem}/{inputValue}/{outputItem}/{outputFormat}:
+    get:
+      tags: [RefMet]
+      operationId: getRefMetDataWithFormat
+      summary: Retrieve RefMet data in a specified format
+      parameters:
+        - $ref: '#/components/parameters/RefMetInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/RefMetOutputItem'
+        - $ref: '#/components/parameters/TextOrJsonFormat'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /metstat/{filters}:
+    get:
+      tags: [MetStat]
+      operationId: queryMetStat
+      summary: Search studies using MetStat filters
+      description: |
+        `filters` is a single path value containing eight semicolon-delimited
+        slots in this exact order:
+
+        1. Analysis type (`MS`, `GCMS`, `LCMS`, `MALDI`, `NMR`, `APCI`, `API`, `ICP`)
+        2. Ion mode (`NEGATIVE`, `POSITIVE`, `UNSPECIFIED`)
+        3. Chromatography type
+        4. Species (common name)
+        5. Sample source / tissue
+        6. Disease association
+        7. KEGG compound ID
+        8. RefMet name or RefMet ID
+
+        Slots may be empty, but the semicolon delimiters must be retained and at
+        least one filter must be supplied. The vocabulary for species, sample
+        source, disease and chromatography is maintained by the MetStat form.
+      parameters:
+        - name: filters
+          in: path
+          required: true
+          description: Eight semicolon-separated MetStat filter slots, in the documented order.
+          example: 'LCMS;POSITIVE;HILIC;Human;Blood;Diabetes;;'
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching study and metabolite annotation information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericJson'
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /gene/{inputItem}/{inputValue}/{outputItem}:
+    get:
+      tags: [Gene]
+      operationId: getGeneData
+      summary: Retrieve gene information
+      description: |
+        Looks up gene records by MGP ID, Entrez gene ID, gene name, gene symbol
+        or NCBI taxonomy ID. `gene_name` lookups may support partial matching.
+        `outputItem` may be `all`, an individual field, or a comma-separated
+        list of fields.
+      parameters:
+        - $ref: '#/components/parameters/GeneInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/GeneOutputItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /gene/{inputItem}/{inputValue}/{outputItem}/{outputFormat}:
+    get:
+      tags: [Gene]
+      operationId: getGeneDataWithFormat
+      summary: Retrieve gene information in a specified format
+      parameters:
+        - $ref: '#/components/parameters/GeneInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/GeneOutputItem'
+        - $ref: '#/components/parameters/TextOrJsonFormat'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /protein/{inputItem}/{inputValue}/{outputItem}:
+    get:
+      tags: [Protein]
+      operationId: getProteinData
+      summary: Retrieve protein information
+      description: |
+        Looks up protein and associated gene information by MGP ID, Entrez gene
+        ID, gene name/symbol, taxonomy ID, mRNA ID, RefSeq protein ID, protein
+        GI, UniProt ID, protein entry or protein name. `gene_name` and
+        `protein_name` lookups may support partial matching. `outputItem` may
+        be `all`, an individual field, or a comma-separated list of fields.
+      parameters:
+        - $ref: '#/components/parameters/ProteinInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/ProteinOutputItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /protein/{inputItem}/{inputValue}/{outputItem}/{outputFormat}:
+    get:
+      tags: [Protein]
+      operationId: getProteinDataWithFormat
+      summary: Retrieve protein information in a specified format
+      parameters:
+        - $ref: '#/components/parameters/ProteinInputItem'
+        - $ref: '#/components/parameters/InputValue'
+        - $ref: '#/components/parameters/ProteinOutputItem'
+        - $ref: '#/components/parameters/TextOrJsonFormat'
+      responses:
+        '200':
+          $ref: '#/components/responses/JsonOrTextResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /moverz/{database}/{mz}/{adduct}/{tolerance}/txt:
+    get:
+      tags: [Mass spectrometry]
+      operationId: searchPrecursorIon
+      summary: Search precursor ions by m/z
+      description: |
+        Searches the selected database for compounds matching the precursor
+        m/z, ion adduct and mass tolerance. The documented m/z range is 50–2000
+        and the tolerance range is 0.0001–1 Da. Results are tab-delimited text.
+      parameters:
+        - name: database
+          in: path
+          required: true
+          description: Database to search.
+          schema:
+            type: string
+            enum: [MB, LIPIDS, REFMET]
+          example: MB
+        - name: mz
+          in: path
+          required: true
+          description: Precursor mass-to-charge ratio.
+          schema:
+            type: number
+            format: float
+            minimum: 50
+            maximum: 2000
+          example: 635.52
+        - $ref: '#/components/parameters/IonAdduct'
+        - name: tolerance
+          in: path
+          required: true
+          description: Mass tolerance in Daltons.
+          schema:
+            type: number
+            format: float
+            minimum: 0.0001
+            maximum: 1
+          example: 0.5
+      responses:
+        '200':
+          description: Tab-delimited precursor-ion matches.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /moverz/exactmass/{lipidAbbreviation}/{adduct}:
+    get:
+      tags: [Mass spectrometry]
+      operationId: calculateLipidExactMass
+      summary: Calculate the exact m/z for a lipid and ion adduct
+      description: Calculates the exact mass for a supported lipid bulk abbreviation and ion adduct.
+      parameters:
+        - name: lipidAbbreviation
+          in: path
+          required: true
+          description: Supported lipid abbreviation and sum-composition, for example PC(34:1).
+          schema:
+            type: string
+          example: PC(34:1)
+        - $ref: '#/components/parameters/IonAdduct'
+      responses:
+        '200':
+          description: Calculated RefMet name, ion exact mass and formula.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  parameters:
+    InputValue:
+      name: inputValue
+      in: path
+      required: true
+      description: Value corresponding to the selected context-specific input item.
+      schema:
+        type: string
+      example: ST000001
+    StudyOutputFormat:
+      name: outputFormat
+      in: path
+      required: true
+      description: Output representation. JSON is the default when this segment is omitted; `file` is used by selected downloadable study outputs.
+      schema:
+        type: string
+        enum: [json, txt, file]
+      example: json
+    TextOrJsonFormat:
+      name: outputFormat
+      in: path
+      required: true
+      description: Output representation. JSON is the default when this segment is omitted.
+      schema:
+        type: string
+        enum: [json, txt]
+      example: json
+    StudyInputItem:
+      name: inputItem
+      in: path
+      required: true
+      description: Study lookup field. The allowed output items depend on this input item.
+      schema:
+        type: string
+        enum: [study_id, study_title, institute, last_name, analysis_id, metabolite_id, kegg_id, refmet_name]
+      example: study_id
+    StudyOutputItem:
+      name: outputItem
+      in: path
+      required: true
+      description: |
+        Study output selector. Includes summary, factors, analysis, metabolites,
+        mwtab, source, species, disease, number_of_metabolites, data, datatable,
+        untarg_studies, untarg_factors, untarg_data and available. Validity is
+        dependent on `inputItem`; see the external API documentation.
+      schema:
+        type: string
+      example: summary
+    CompoundInputItem:
+      name: inputItem
+      in: path
+      required: true
+      description: Compound identifier type.
+      schema:
+        type: string
+        enum: [regno, formula, inchi_key, lm_id, pubchem_cid, hmdb_id, kegg_id, chebi_id, metacyc_id, abbrev]
+      example: regno
+    CompoundOutputItem:
+      name: outputItem
+      in: path
+      required: true
+      description: |
+        `all`, `classification`, `molfile`, `sdf`, `png`, or one or more
+        comma-separated fields: regno, formula, exactmass, inchi_key, name,
+        sys_name, smiles, lm_id, pubchem_cid, hmdb_id, kegg_id, chebi_id,
+        metacyc_id. `molfile`, `sdf` and `png` are specialized outputs.
+      schema:
+        type: string
+      example: all
+    RefMetInputItem:
+      name: inputItem
+      in: path
+      required: true
+      description: RefMet lookup selector. Use `all` as the standalone `/refmet/all` operation.
+      schema:
+        type: string
+        enum: [match, name, inchi_key, regno, pubchem_cid, formula, main_class, sub_class]
+      example: name
+    RefMetOutputItem:
+      name: outputItem
+      in: path
+      required: true
+      description: "`all` or one or more comma-separated RefMet fields. Ignored for `match` input."
+      schema:
+        type: string
+      example: all
+    GeneInputItem:
+      name: inputItem
+      in: path
+      required: true
+      description: Gene identifier type.
+      schema:
+        type: string
+        enum: [mgp_id, gene_id, gene_name, gene_symbol, taxid]
+      example: gene_symbol
+    GeneOutputItem:
+      name: outputItem
+      in: path
+      required: true
+      description: "`all` or one or more comma-separated gene fields."
+      schema:
+        type: string
+      example: all
+    ProteinInputItem:
+      name: inputItem
+      in: path
+      required: true
+      description: Protein or associated gene identifier type.
+      schema:
+        type: string
+        enum: [mgp_id, gene_id, gene_name, gene_symbol, taxid, mrna_id, refseq_id, protein_gi, uniprot_id, protein_entry, protein_name]
+      example: uniprot_id
+    ProteinOutputItem:
+      name: outputItem
+      in: path
+      required: true
+      description: "`all` or one or more comma-separated protein/gene fields."
+      schema:
+        type: string
+      example: all
+    IonAdduct:
+      name: adduct
+      in: path
+      required: true
+      description: Supported ion type/adduct. The complete list is documented in the external API specification.
+      schema:
+        type: string
+      example: M+H
+
+  schemas:
+    GenericJson:
+      description: Generic context-dependent JSON response. The service may return a record, an array of records, or a structured result object.
+      oneOf:
+        - type: object
+          additionalProperties: true
+        - type: array
+          items:
+            type: object
+            additionalProperties: true
+    ApiError:
+      type: object
+      additionalProperties: true
+      description: Error response; exact payload structure is not specified in the published API documentation.
+
+  responses:
+    StudyResult:
+      description: Study metadata, factors, analysis details, metabolite records or measurement data. Some operations return tabular/file content.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GenericJson'
+        text/plain:
+          schema:
+            type: string
+        application/octet-stream:
+          schema:
+            type: string
+            format: binary
+    CompoundResult:
+      description: Compound annotation data, a structure file, or a PNG structure image depending on outputItem.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GenericJson'
+        text/plain:
+          schema:
+            type: string
+        chemical/x-mdl-molfile:
+          schema:
+            type: string
+        chemical/x-mdl-sdfile:
+          schema:
+            type: string
+        image/png:
+          schema:
+            type: string
+            format: binary
+    JsonOrTextResult:
+      description: Context-dependent JSON or plain-text response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GenericJson'
+        text/plain:
+          schema:
+            type: string
+    BadRequest:
+      description: Invalid context, input item/value, output item, or format.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+        text/plain:
+          schema:
+            type: string
+    NotFound:
+      description: No matching record was found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+        text/plain:
+          schema:
+            type: string
